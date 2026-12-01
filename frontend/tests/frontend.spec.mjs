@@ -76,6 +76,7 @@ test('nama 120 karakter tidak membuat Kelola usaha melebar, dan kontrol dapat di
 })
 
 test('daftar departemen membedakan memuat, gagal, kosong, dan siap', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 900 })
   let attempt = 0
   const first = Promise.withResolvers()
   await mockSession(page, 'ADMIN', {
@@ -88,6 +89,7 @@ test('daftar departemen membedakan memuat, gagal, kosong, dan siap', async ({ pa
       }
       return route.fulfill({ json: list(attempt === 2 ? [] : [department]) })
     },
+    '/auth/invitations': (route) => route.fulfill({ status: 204 }),
   })
   await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({
     status: 204, headers: { 'Set-Cookie': 'XSRF-TOKEN=fixture; Path=/' },
@@ -108,7 +110,18 @@ test('daftar departemen membedakan memuat, gagal, kosong, dan siap', async ({ pa
   await expect(invite).toBeDisabled()
   await page.getByRole('textbox', { name: 'Nama cabang atau departemen' }).fill('Cabang Uji')
   await page.getByRole('button', { name: 'Tambahkan cabang atau departemen' }).click()
-  await expect(invite).toBeEnabled()
+  const notice = page.locator('main .feedback-card')
+  await expect(notice).toContainText('Cabang atau departemen ditambahkan.')
+  await page.getByRole('textbox', { name: 'Email anggota' }).fill('anggota@giliran.test')
+  await page.locator('select[name=department_id]').selectOption(department.id)
+  await invite.click()
+  await expect(notice).toContainText('Undangan dikirim.')
+  await expect(page.getByRole('status').filter({ hasText: 'Undangan dikirim.' })).toHaveCount(1)
+  const dismiss = page.getByRole('button', { name: 'Tutup pemberitahuan' })
+  await dismiss.focus()
+  await page.keyboard.press('Enter')
+  await expect(notice).toHaveCount(0)
+  await expect(page.getByRole('main')).toBeFocused()
 })
 
 test('dialog tambah, ubah, dan batalkan mengembalikan fokus ke tombol pemicu', async ({ page }) => {

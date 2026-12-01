@@ -8,7 +8,7 @@ import { Swaps } from './swaps'
 import { Handovers } from './handovers'
 import { AuditLog } from './audit'
 import { Notifications } from './notifications'
-import { FeedbackProvider, useFeedback } from './feedback'
+import { FeedbackNotice, FeedbackProvider, useFeedback } from './feedback'
 import { AccountForm, Business, accountHeadings, isAccountPage } from './accounts'
 import './style.css'
 
@@ -94,8 +94,9 @@ function App() {
 
   if (!checking && !startupError && isAccountPage(page)) {
     const token = params.get('token') ?? ''
-    return <main className="login"><section className="login-panel">
+    return <main className="login" tabIndex={-1}><section className="login-panel">
       <Brand signedIn={Boolean(user)} />
+      <FeedbackNotice />
       <AccountForm key={route} mode={page} token={token} user={user} onComplete={(message) => {
         location.hash = user ? 'jadwal' : 'masuk'
         showFeedback(message)
@@ -124,9 +125,10 @@ function App() {
   }
 
   if (checking || startupError || !user) {
-    return <main className="login">
+    return <main className="login" tabIndex={-1}>
       <section className="login-panel">
         <Brand signedIn={Boolean(user)} />
+        <FeedbackNotice />
         {checking ? <p role="status">Memeriksa sesi…</p> : startupError ? <>
           <h1>{title}</h1>
           <p role="alert" className="error">{startupError}</p>
@@ -167,7 +169,8 @@ function App() {
         </div>
       </div>
     </header>
-    <main className="frame workspace">
+    <main className="frame workspace" tabIndex={-1}>
+      <FeedbackNotice />
       {authError && <p role="alert" className="error">{authError}</p>}
       {businessPage ? <Business onExpired={expire} /> : swapPage
         ? <Swaps key={user.id + ':' + route} user={user} onExpired={expire} initialId={selectedId} />

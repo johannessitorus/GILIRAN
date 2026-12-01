@@ -43,7 +43,6 @@ async function login(page, account, password, heading) {
   await page.getByLabel('Kata sandi', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Masuk', exact: true }).click()
   await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Tutup pemberitahuan' }).click()
 }
 
 async function logout(page) {
@@ -57,7 +56,6 @@ async function submit(page, method, path, status, action) {
   await action()
   const response = await responsePromise
   expect(response.status(), method + ' ' + path).toBe(status)
-  await page.getByRole('button', { name: 'Tutup pemberitahuan' }).click()
   return (await response.json()).data
 }
 
@@ -84,7 +82,7 @@ test('Owner, Supervisor, dan Karyawan menyelesaikan alur utama lewat API Laravel
   await page.getByRole('textbox', { name: 'Nama usaha' }).fill('Usaha Uji ' + suffix)
   await page.getByRole('textbox', { name: 'Email' }).fill(owner.email)
   await page.getByRole('button', { name: 'Kirim tautan' }).click()
-  await expect(page.getByText(/cek email Anda untuk membuka tautan aktivasi/)).toBeVisible()
+  await expect(page.locator('main .feedback-card')).toContainText('cek email Anda untuk membuka tautan aktivasi')
   await confirmAccount(page, owner, 'verify-owner', password)
   await login(page, owner, password, 'Jadwal organisasi')
 
@@ -99,7 +97,6 @@ test('Owner, Supervisor, dan Karyawan menyelesaikan alur utama lewat API Laravel
     await page.locator('select[name=department_id]').selectOption(department.id)
     await page.getByRole('button', { name: 'Kirim undangan' }).click()
     await expect(page.getByLabel('Email anggota')).toHaveValue('')
-    await page.getByRole('button', { name: 'Tutup pemberitahuan' }).click()
   }
   await logout(page)
   for (const account of invitees) await confirmAccount(page, account, 'accept-invite', password)
@@ -177,6 +174,7 @@ test('Owner, Supervisor, dan Karyawan menyelesaikan alur utama lewat API Laravel
   const report = await submit(page, 'POST', '/handovers', 201, () =>
     page.getByRole('button', { name: 'Simpan draf' }).click())
   expect(report.recipient_assignment_id).toBe(fixture.recipient)
+  await expect(page.locator('main .feedback-card')).toContainText('Draf dibuat.')
   await page.getByText('Tambah tugas', { exact: true }).click()
   await page.getByLabel('Judul tugas').fill('Periksa stok rak kedua')
   const task = await submit(page, 'POST', '/handovers/' + report.id + '/tasks', 201, () =>
@@ -208,9 +206,10 @@ test('Owner, Supervisor, dan Karyawan menyelesaikan alur utama lewat API Laravel
   }
   await logout(page)
   await page.getByRole('link', { name: 'Lupa kata sandi?' }).click()
+  await expect(page.getByRole('heading', { name: 'Lupa kata sandi', exact: true })).toBeVisible()
   await page.getByRole('textbox', { name: 'Email' }).fill(owner.email)
   await page.getByRole('button', { name: 'Kirim tautan' }).click()
-  await expect(page.getByText(/cek email Anda untuk membuka tautan reset/)).toBeVisible()
+  await expect(page.locator('main .feedback-card')).toContainText('cek email Anda untuk membuka tautan reset')
   const newPassword = randomBytes(16).toString('hex')
   await confirmAccount(page, owner, 'reset-password', newPassword)
   await login(page, owner, newPassword, 'Jadwal organisasi')
