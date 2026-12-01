@@ -169,6 +169,31 @@ test('draf membedakan minggu kosong, shift yang sudah dilaporkan, dan kegagalan 
   await expect(status).toHaveText(/sudah punya laporan/)
 })
 
+test('rincian serah terima menjelaskan isian kosong dan menampilkan isi yang ada', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 900 })
+  const report = {
+    id: '3', source_assignment_id: '1', recipient_assignment_id: '2', draft_owner_id: '1',
+    status: 'DRAFT', summary: null, issues: ' \n ', version: 1, tasks: [],
+  }
+  const completeReport = { ...report, id: '4', source_assignment_id: '2',
+    recipient_assignment_id: '5', summary: 'Stok sudah diperiksa.', issues: 'Satu stok belum tercatat.' }
+  await mockSession(page, 'ADMIN', {
+    '/handovers': list([report, completeReport]),
+    '/handovers/3': { data: report },
+    '/handovers/4': { data: completeReport },
+    '/assignments/1': { data: assignment },
+    '/assignments/2': { data: { ...assignment, id: '2' } },
+    '/assignments/5': { data: { ...assignment, id: '5' } },
+  })
+  await page.goto('/#serah-terima?id=3')
+  const detail = page.getByRole('region', { name: 'Rincian laporan' })
+  await expect(detail.getByText('Ringkasan belum diisi.', { exact: true })).toBeVisible()
+  await expect(detail.getByText('Tidak ada kendala yang dicatat.', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: /Laporan #4/ }).click()
+  await expect(detail.getByText('Stok sudah diperiksa.', { exact: true })).toBeVisible()
+  await expect(detail.getByText('Satu stok belum tercatat.', { exact: true })).toBeVisible()
+})
+
 test('kegagalan pemeriksaan sesi memiliki judul dan bisa dipulihkan', async ({ page }) => {
   let attempt = 0
   await mockSession(page, 'ADMIN', {

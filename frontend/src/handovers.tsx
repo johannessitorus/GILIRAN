@@ -242,8 +242,14 @@ export function Handovers({ user, onExpired, initialId = '' }: { user: User; onE
             onSubmitReport={(recipientId) => save(path + '/submit', 'POST', {
               version: report.version, recipient_assignment_id: recipientId,
             }, 'Laporan dikirim.')} /> : <dl className="grid gap-3">
-            <div><dt className="font-semibold">Ringkasan</dt><dd className="whitespace-pre-wrap break-words">{report.summary || '—'}</dd></div>
-            <div><dt className="font-semibold">Kendala</dt><dd className="whitespace-pre-wrap break-words">{report.issues || '—'}</dd></div>
+            <div>
+              <dt className="font-semibold">Ringkasan</dt>
+              <dd className="whitespace-pre-wrap break-words">{report.summary?.trim() ? report.summary : 'Ringkasan belum diisi.'}</dd>
+            </div>
+            <div>
+              <dt className="font-semibold">Kendala</dt>
+              <dd className="whitespace-pre-wrap break-words">{report.issues?.trim() ? report.issues : 'Tidak ada kendala yang dicatat.'}</dd>
+            </div>
           </dl>}
           <section className="grid gap-3" aria-labelledby="handover-tasks">
             <h3 id="handover-tasks" className="font-semibold">Tugas tindak lanjut</h3>

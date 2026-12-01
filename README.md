@@ -39,6 +39,7 @@ GILIRAN is a web-based application designed to manage employee shift schedules, 
 
 - [Software Requirements](docs/01_requirements.txt)
 - [System Design](docs/02_system_design.txt)
+- [Frontend Design Direction](DESIGN.md)
 - [API and Acceptance Criteria](docs/03_api_and_acceptance.md)
 - [Backend Setup and Tests](backend/README.md)
 - [Frontend Setup](frontend/README.md)
