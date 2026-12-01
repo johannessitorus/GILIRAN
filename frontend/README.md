@@ -40,3 +40,49 @@ Buka `http://localhost:5173`. Vite meneruskan `/api` dan `/sanctum` ke backend l
   menu ini, pengguna dapat membuka rincian dan menandai notifikasi sebagai dibaca.
 
 Jalankan `npm run build` untuk memeriksa tipe TypeScript dan menghasilkan `dist/`. Di lingkungan produksi, sajikan `dist/`, API, dan rute CSRF dari origin HTTPS yang sama. Konfigurasikan domain stateful Sanctum dan kuki Secure pada backend.
+
+## Pengujian Playwright
+
+Dari folder `frontend`, pasang dependensi dan Chromium, lalu jalankan pengujian antarmuka.
+
+```powershell
+npm.cmd ci
+npx.cmd playwright install chromium --only-shell
+npm.cmd run test:e2e
+```
+
+Playwright menjalankan Vite pada `localhost:5174`. Pengujian antarmuka memakai respons API simulasi untuk menguji kondisi memuat, kosong, gagal, dan pemulihan, serta tampilan sempit dan fokus dialog.
+
+### Alur lintas peran dengan Laravel
+
+Dari root proyek, siapkan dependensi Laravel dan `backend/.env` sesuai [panduan setup](../SETUP.md). Jalankan API dan PostgreSQL dalam proyek Docker terpisah agar tes tidak memakai database pengembangan harian.
+
+```powershell
+docker compose -p giliran-e2e -f backend/compose.yaml up -d --wait db
+docker compose -p giliran-e2e -f backend/compose.yaml run --rm -d --name giliran-e2e-api -p 127.0.0.1:8002:8000 -e MAIL_MAILER=log -e SANCTUM_STATEFUL_DOMAINS=localhost:5174 -e FRONTEND_URL=http://localhost:5174 -e GILIRAN_E2E_FIXTURES=1 -e LOG_CHANNEL=single api
+```
+
+Setelah `curl.exe --fail http://127.0.0.1:8002/up` berhasil, jalankan migrasi dan tes dari root.
+
+```powershell
+docker exec -w /srv/giliran giliran-e2e-api php artisan migrate --force
+npm.cmd --prefix frontend run test:e2e:local
+```
+
+Tes membuat usaha dan akun fiktif dari browser, mengambil tautan akun dari log, serta menguji penjadwalan WIB, keputusan pertukaran, pelaporan, tugas, dan audit. Fixture menyiapkan tipe shift dan dua penugasan lampau untuk memeriksa pengakuan penerimaan tanpa menunggu shift dimulai. Jika pengulangan langsung terkena batas percobaan API, tunggu satu menit sebelum menjalankan ulang.
+
+Jika Playwright tidak dapat mengelola proses Vite pada Windows, jalankan Vite uji dari folder `frontend` pada terminal terpisah.
+
+```powershell
+$env:GILIRAN_E2E_API_URL = 'http://127.0.0.1:8002'
+npm.cmd run dev -- --port 5174 --strictPort
+```
+
+Dari terminal kedua di folder `frontend`, gunakan `$env:GILIRAN_E2E_REUSE_SERVER = '1'` sebelum menjalankan skrip Playwright. Hentikan Vite uji dengan `Ctrl+C` setelah selesai.
+
+Untuk menghentikan layanan uji, jalankan dari root.
+
+```powershell
+docker stop giliran-e2e-api
+docker compose -p giliran-e2e -f backend/compose.yaml down
+```

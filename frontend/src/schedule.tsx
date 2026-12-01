@@ -8,7 +8,7 @@ import { formatLocalTime, zoneLabel } from './time'
 
 const statuses = { SCHEDULED: 'Terjadwal', COMPLETED: 'Selesai', CANCELLED: 'Dibatalkan' }
 type Catalog = { employees: Option[]; departments: Option[]; types: Option[] }
-type Editor = { action: 'create' | 'edit' | 'cancel'; row?: Assignment }
+type Editor = { action: 'create' | 'edit' | 'cancel'; trigger: HTMLButtonElement; row?: Assignment }
 const localDateTimeFormat = "yyyy-MM-dd'T'HH:mm"
 
 export function Schedule({ user, title, onExpired }: { user: User; title: string; onExpired: () => void }) {
@@ -24,6 +24,7 @@ export function Schedule({ user, title, onExpired }: { user: User; title: string
   const [refresh, setRefresh] = useState(0)
   const [error, setError] = useState('')
   const [editor, setEditor] = useState<Editor | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const showFeedback = useFeedback()
 
   useEffect(() => {
@@ -67,16 +68,23 @@ export function Schedule({ user, title, onExpired }: { user: User; title: string
   const scopeOptions = admin ? catalog?.departments : catalog?.employees
 
   function reloaded(message: string) {
-    setEditor(null)
+    closeEditor(true)
     if (message) showFeedback(message)
     setRefresh((value) => value + 1)
   }
 
+  function closeEditor(reloading = false) {
+    const focusTarget = reloading && editor?.row ? heading.current : editor?.trigger
+    setEditor(null)
+    if (focusTarget?.isConnected) focusTarget.focus()
+    else heading.current?.focus()
+  }
+
   return <>
     <section className="page-heading">
-      <div><h1>{title}</h1><p className="muted">Kalender mingguan · {zoneLabel(zone)}</p></div>
-      {supervisor && <button className="primary" disabled={!catalog} onClick={() => {
-        setEditor({ action: 'create' })
+      <div><h1 ref={heading} tabIndex={-1}>{title}</h1><p className="muted">Kalender mingguan · {zoneLabel(zone)}</p></div>
+      {supervisor && <button className="primary" disabled={!catalog} onClick={(event) => {
+        setEditor({ action: 'create', trigger: event.currentTarget })
       }}>+ Tambah penugasan</button>}
     </section>
     <section className="schedule" aria-label="Kalender shift">
@@ -123,11 +131,11 @@ export function Schedule({ user, title, onExpired }: { user: User; title: string
                 <div className="shift-time">{formatLocalTime(row.starts_at, zone, 'd LLL, HH.mm')} – {formatLocalTime(row.ends_at, zone, 'd LLL, HH.mm')}</div>
                 <span className={`status ${row.status.toLowerCase()}`}>{statuses[row.status]}</span>
                 {supervisor && row.available_actions?.length > 0 && <div className="actions">
-                  {row.available_actions.includes('edit') && <button onClick={() => {
-                    setEditor({ action: 'edit', row })
+                  {row.available_actions.includes('edit') && <button onClick={(event) => {
+                    setEditor({ action: 'edit', row, trigger: event.currentTarget })
                   }}>Ubah</button>}
-                  {row.available_actions.includes('cancel') && <button onClick={() => {
-                    setEditor({ action: 'cancel', row })
+                  {row.available_actions.includes('cancel') && <button onClick={(event) => {
+                    setEditor({ action: 'cancel', row, trigger: event.currentTarget })
                   }}>Batalkan</button>}
                 </div>}
               </li>)}
@@ -136,7 +144,7 @@ export function Schedule({ user, title, onExpired }: { user: User; title: string
         })}
     </section>
     {supervisor && editor && catalog && <AssignmentDialog editor={editor} zone={zone} catalog={catalog}
-      onClose={() => setEditor(null)} onExpired={onExpired} onReload={reloaded} />}
+      onClose={closeEditor} onExpired={onExpired} onReload={reloaded} />}
   </>
 }
 
@@ -159,6 +167,16 @@ function AssignmentDialog({ editor, zone, catalog, onClose, onExpired, onReload 
   const ends = row ? DateTime.fromISO(row.ends_at, { zone }) : null
 
   useEffect(() => { dialog.current?.showModal() }, [])
+
+  function close() {
+    dialog.current?.close()
+    onClose()
+  }
+
+  function reload(message: string) {
+    dialog.current?.close()
+    onReload(message)
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -205,7 +223,7 @@ function AssignmentDialog({ editor, zone, catalog, onClose, onExpired, onReload 
       if (!row) await write('/assignments', 'POST', changes)
       else if (action === 'cancel') await write(`/assignments/${row.id}/cancel`, 'POST', { version: row.version })
       else await write(`/assignments/${row.id}`, 'PATCH', { ...changes, version: row.version })
-      onReload(action === 'cancel' ? 'Penugasan dibatalkan.' : 'Penugasan disimpan.')
+      reload(action === 'cancel' ? 'Penugasan dibatalkan.' : 'Penugasan disimpan.')
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 401) onExpired()
       else if (!(failure instanceof ApiError) || failure.status >= 500 || ['VERSION_CONFLICT', 'INVALID_TRANSITION', 'NOT_FOUND'].includes(failure.code)) {
@@ -224,7 +242,7 @@ function AssignmentDialog({ editor, zone, catalog, onClose, onExpired, onReload 
 
   return <dialog ref={dialog} aria-labelledby="editor-title" onCancel={(event) => {
     event.preventDefault()
-    if (!busy) onClose()
+    if (!busy) close()
   }}>
     <h2 id="editor-title">{title}</h2>
     <form onSubmit={save}>
@@ -253,8 +271,8 @@ function AssignmentDialog({ editor, zone, catalog, onClose, onExpired, onReload 
       </>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="dialog-actions">
-        <button type="button" disabled={busy} onClick={onClose}>Tutup</button>
-        {stale ? <button type="button" className="primary" onClick={() => onReload('')}>Muat ulang jadwal</button>
+        <button type="button" disabled={busy} onClick={close}>Tutup</button>
+        {stale ? <button type="button" className="primary" onClick={() => reload('')}>Muat ulang jadwal</button>
           : <button className={action === 'cancel' ? 'danger' : 'primary'} disabled={busy}>
             {busy ? 'Memproses…' : action === 'cancel' ? 'Ya, batalkan' : 'Simpan'}
           </button>}

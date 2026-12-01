@@ -257,7 +257,9 @@ npm.cmd run build
 Pop-Location
 ```
 
-Pint dengan `--test` melaporkan gaya kode PHP dan tidak memformat file. Frontend tidak menyediakan skrip lint tersendiri. `npm.cmd run build` menjalankan pemeriksaan TypeScript dan membuat `frontend/dist` melalui Vite. Belum ada konfigurasi atau skrip E2E yang disimpan di repository. Untuk pemeriksaan manual, masuk sebagai Supervisor dan buat shift mendatang. Pastikan Karyawan melihatnya. Lanjutkan ke tukar shift, serah terima, tugas, dan audit dengan [walkthrough](SYSTEM_WALKTHROUGH.md#demonstrasi-dari-pendaftaran-sampai-audit).
+Pint dengan `--test` melaporkan gaya kode PHP dan tidak memformat file. Frontend tidak menyediakan skrip lint tersendiri. `npm.cmd run build` menjalankan pemeriksaan TypeScript dan membuat `frontend/dist` melalui Vite.
+
+Frontend menyediakan `npm.cmd run test:e2e` untuk pengujian antarmuka dengan respons API simulasi dan `npm.cmd run test:e2e:local` untuk pengujian lintas peran dengan Laravel dan PostgreSQL terisolasi. Ikuti [panduan Playwright](frontend/README.md#pengujian-playwright) untuk memasang browser dan menyiapkan layanan uji. Gunakan [walkthrough](SYSTEM_WALKTHROUGH.md#demonstrasi-dari-pendaftaran-sampai-audit) saat pemeriksaan manual.
 
 ## Troubleshooting
 

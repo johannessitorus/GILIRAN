@@ -4,17 +4,17 @@ import { ApiError, errorMessage, list, write } from './api'
 import type { Option, User } from './api'
 import { useFeedback } from './feedback'
 
-const headings = {
+export const accountHeadings = {
   daftar: 'Daftarkan usaha',
   'lupa-sandi': 'Lupa kata sandi',
   'verify-owner': 'Aktifkan akun Owner',
   'accept-invite': 'Terima undangan',
   'reset-password': 'Buat kata sandi baru',
 }
-export type AccountPage = keyof typeof headings
+export type AccountPage = keyof typeof accountHeadings
 
 export function isAccountPage(value: string): value is AccountPage {
-  return Object.hasOwn(headings, value)
+  return Object.hasOwn(accountHeadings, value)
 }
 
 function formFields(form: HTMLFormElement) {
@@ -66,7 +66,7 @@ export function AccountForm({ mode, token, user, onComplete }: {
   }
 
   return <>
-    <h1>{headings[mode]}</h1>
+    <h1>{accountHeadings[mode]}</h1>
     {invitation && !user && <p className="muted">Sudah punya akun? <a className="underline" href={signInUrl}>Masuk untuk menerima undangan</a>.</p>}
     {invitation && user && <p className="muted">Anda masuk sebagai {user.email}.</p>}
     {!isEmailRequest && !/^[a-f0-9]{64}$/.test(token) ? <p className="error" role="alert">Tautan tidak lengkap.</p> : (
@@ -79,7 +79,7 @@ export function AccountForm({ mode, token, user, onComplete }: {
             <label>Kata sandi baru<input name="password" type="password" required minLength={8} autoComplete="new-password" /></label>
             <label>Ulangi kata sandi<input name="password_confirmation" type="password" required minLength={8} autoComplete="new-password" /></label>
           </>}
-          <button className="primary">{pending ? 'Memproses…' : isEmailRequest ? 'Kirim tautan' : headings[mode]}</button>
+          <button className="primary">{pending ? 'Memproses…' : isEmailRequest ? 'Kirim tautan' : accountHeadings[mode]}</button>
         </fieldset>
       </form>
     )}
@@ -90,6 +90,7 @@ export function AccountForm({ mode, token, user, onComplete }: {
 
 export function Business({ onExpired }: { onExpired: () => void }) {
   const [departments, setDepartments] = useState<Option[] | null>(null)
+  const [departmentError, setDepartmentError] = useState(false)
   const [refresh, setRefresh] = useState(0)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -101,10 +102,16 @@ export function Business({ onExpired }: { onExpired: () => void }) {
     }, (failure: unknown) => {
       if (controller.signal.aborted) return
       if (failure instanceof ApiError && failure.status === 401) onExpired()
-      else setError(errorMessage(failure))
+      else setDepartmentError(true)
     })
     return () => controller.abort()
   }, [refresh, onExpired])
+
+  function reloadDepartments() {
+    setDepartments(null)
+    setDepartmentError(false)
+    setRefresh((value) => value + 1)
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>, invite: boolean) {
     event.preventDefault()
@@ -117,7 +124,7 @@ export function Business({ onExpired }: { onExpired: () => void }) {
       await write(invite ? '/auth/invitations' : '/departments', 'POST', fields)
       form.reset()
       showFeedback(invite ? 'Undangan dikirim.' : 'Cabang atau departemen ditambahkan.')
-      if (!invite) setRefresh((value) => value + 1)
+      if (!invite) reloadDepartments()
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 401) onExpired()
       else setError(errorMessage(failure))
@@ -129,11 +136,12 @@ export function Business({ onExpired }: { onExpired: () => void }) {
   return <>
     <h1 className="mb-6">Kelola usaha</h1>
     {error && <p role="alert" className="error mb-4">{error}</p>}
-    <div className="grid items-start gap-4 md:grid-cols-2">
-      <section className="schedule p-5">
+    <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+      <section className="schedule min-w-0 p-5">
         <h2 className="mb-4 text-lg font-semibold">Cabang atau departemen</h2>
-        {departments && <ul className="mb-4 list-inside list-disc">{departments.map((department) =>
-          <li key={department.id}>{department.name}</li>)}</ul>}
+        {departments && departments.length > 0 && <ul className="mb-4 list-inside list-disc [overflow-wrap:anywhere]">
+          {departments.map((department) => <li key={department.id}>{department.name}</li>)}
+        </ul>}
         <form onSubmit={(event) => void submit(event, false)}>
           <fieldset disabled={pending} className="grid gap-4">
             <label>Nama cabang atau departemen<input name="name" required maxLength={120} /></label>
@@ -141,9 +149,16 @@ export function Business({ onExpired }: { onExpired: () => void }) {
           </fieldset>
         </form>
       </section>
-      <form className="schedule p-5" onSubmit={(event) => void submit(event, true)}>
+      <form className="schedule min-w-0 p-5" onSubmit={(event) => void submit(event, true)}>
         <h2 className="mb-4 text-lg font-semibold">Undang anggota</h2>
-        <fieldset disabled={pending || !departments?.length} className="grid gap-4">
+        <div id="invite-availability">
+          {departmentError ? <div className="mb-4 grid gap-2">
+            <p role="alert" className="error">Daftar cabang atau departemen gagal dimuat. Muat ulang daftar untuk mengirim undangan.</p>
+            <button type="button" className="justify-self-start" onClick={reloadDepartments}>Muat ulang daftar</button>
+          </div> : departments === null ? <p className="muted mb-4" role="status">Memuat daftar cabang atau departemen…</p>
+            : departments.length === 0 && <p className="muted mb-4" role="status">Belum ada cabang atau departemen aktif. Tambahkan satu sebelum mengundang anggota.</p>}
+        </div>
+        <fieldset disabled={pending || !departments?.length} aria-describedby="invite-availability" className="grid min-w-0 gap-4">
           <label>Email anggota<input name="email" type="email" required maxLength={255} /></label>
           <label><span id="invite-role">Peran</span><select name="role" aria-labelledby="invite-role" required><option value="EMPLOYEE">Karyawan</option>
             <option value="SUPERVISOR">Supervisor</option></select></label>

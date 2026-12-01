@@ -9,7 +9,7 @@ import { Handovers } from './handovers'
 import { AuditLog } from './audit'
 import { Notifications } from './notifications'
 import { FeedbackProvider, useFeedback } from './feedback'
-import { AccountForm, Business, isAccountPage } from './accounts'
+import { AccountForm, Business, accountHeadings, isAccountPage } from './accounts'
 import './style.css'
 
 const roles = { ADMIN: 'Owner', SUPERVISOR: 'Supervisor', EMPLOYEE: 'Karyawan' }
@@ -37,6 +37,13 @@ function App() {
   const selectedId = /^[1-9][0-9]*$/.test(detailId) ? detailId : undefined
   const auditPage = page === 'audit' && user !== null && user.role !== 'EMPLOYEE'
   const businessPage = page === 'usaha' && user?.role === 'ADMIN'
+  const scheduleTitle = user ? { ADMIN: 'Jadwal organisasi', SUPERVISOR: 'Jadwal tim', EMPLOYEE: 'Jadwal saya' }[user.role] : 'Masuk'
+  const title = checking ? 'Memeriksa sesi' : startupError ? 'Sesi tidak dapat diperiksa'
+    : isAccountPage(page) ? accountHeadings[page] : !user ? 'Masuk'
+    : businessPage ? 'Kelola usaha' : auditPage ? 'Riwayat audit' : notificationsPage ? 'Notifikasi'
+    : swapPage ? 'Tukar shift' : handoverPage ? 'Serah terima shift' : scheduleTitle
+
+  useEffect(() => { document.title = title + ' | GILIRAN' }, [title])
 
   useEffect(() => {
     function updatePage() { setRoute(location.hash.slice(1)) }
@@ -121,7 +128,8 @@ function App() {
       <section className="login-panel">
         <Brand signedIn={Boolean(user)} />
         {checking ? <p role="status">Memeriksa sesi…</p> : startupError ? <>
-          <p role="alert">{startupError}</p>
+          <h1>{title}</h1>
+          <p role="alert" className="error">{startupError}</p>
           <button className="primary" onClick={() => void restore()}>Coba lagi</button>
         </> : <>
           <h1>Masuk</h1>
@@ -141,16 +149,15 @@ function App() {
     </main>
   }
 
-  const title = { ADMIN: 'Jadwal organisasi', SUPERVISOR: 'Jadwal tim', EMPLOYEE: 'Jadwal saya' }[user.role]
   return <>
     <header className="topbar">
       <div className="frame topbar-inner">
         <Brand signedIn />
-        <nav aria-label="Navigasi utama" className="flex flex-wrap gap-2">
-          <a href="#jadwal" aria-current={swapPage || handoverPage || businessPage || auditPage || notificationsPage ? undefined : 'page'}>{title}</a>
+        <nav aria-label="Navigasi utama">
+          <a href="#jadwal" aria-current={swapPage || handoverPage || businessPage || auditPage || notificationsPage ? undefined : 'page'}>{scheduleTitle}</a>
           <a href="#tukar-shift" aria-current={swapPage ? 'page' : undefined}>Tukar shift</a>
           <a href="#serah-terima" aria-current={handoverPage ? 'page' : undefined}>Serah terima</a>
-          <a href="#notifikasi" className="min-h-11 flex items-center" aria-current={notificationsPage ? 'page' : undefined}>Notifikasi</a>
+          <a href="#notifikasi" aria-current={notificationsPage ? 'page' : undefined}>Notifikasi</a>
           {user.role !== 'EMPLOYEE' && <a href="#audit" aria-current={auditPage ? 'page' : undefined}>Riwayat audit</a>}
           {user.role === 'ADMIN' && <a href="#usaha" aria-current={businessPage ? 'page' : undefined}>Kelola usaha</a>}
         </nav>
@@ -167,7 +174,7 @@ function App() {
         : handoverPage ? <Handovers key={user.id + ':' + route} user={user} onExpired={expire} initialId={selectedId} />
         : notificationsPage ? <Notifications key={user.id} zone={user.organization_timezone} onExpired={expire} />
         : auditPage ? <AuditLog key={user.id} zone={user.organization_timezone} onExpired={expire} />
-        : <Schedule key={user.id} user={user} title={title} onExpired={expire} />}
+        : <Schedule key={user.id} user={user} title={scheduleTitle} onExpired={expire} />}
     </main>
   </>
 }

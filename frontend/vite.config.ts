@@ -1,7 +1,7 @@
 import tailwind from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 
-const api = { target: 'http://127.0.0.1:8000' }
+const api = { target: process.env.GILIRAN_E2E_API_URL ?? 'http://127.0.0.1:8000' }
 const proxy = { '/api': api, '/sanctum': api }
 
 export default defineConfig({

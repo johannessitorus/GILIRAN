@@ -3,3 +3,5 @@ dist/
 .npm-bootstrap/
 .npm-cache/
 .env.local
+/test-results/
+/playwright-report/

@@ -26,7 +26,7 @@ GILIRAN is a web-based application designed to manage employee shift schedules, 
 - Backend: Laravel REST API
 - Database: PostgreSQL
 - Authentication: Laravel Sanctum
-- Testing: PHPUnit, with Playwright planned for frontend flows
+- Testing: PHPUnit and Playwright for frontend and local cross-role workflows
 
 ## Development Status
 

@@ -7,16 +7,18 @@
 }
 
 button, input, select { font: inherit; }
-button { @apply rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold; }
+button { @apply min-h-11 min-w-11 rounded-lg border border-slate-500 bg-white px-3 py-2 text-sm font-semibold; }
+button:enabled, select:enabled, summary, a[href] { cursor: pointer; }
 button:hover:enabled { @apply bg-slate-100; }
-button:disabled { @apply cursor-not-allowed opacity-50; }
+button:active:enabled, summary:active { text-decoration: underline; }
+:is(button, select):disabled { @apply cursor-not-allowed opacity-50; }
 button.primary { @apply border-blue-700 bg-blue-700 px-4 text-white; }
 button.primary:hover:enabled { @apply bg-blue-800; }
 button.danger { @apply border-red-700 bg-red-700 text-white; }
 button.danger:hover:enabled { @apply bg-red-800; }
 :focus-visible { outline: 3px solid #3b82f6; outline-offset: 2px; }
-label { @apply grid gap-1 text-sm font-semibold; }
-input, select, textarea { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-normal; }
+label { @apply grid min-w-0 gap-1 text-sm font-semibold; }
+input, select, textarea { @apply min-h-11 w-full min-w-0 max-w-full rounded-lg border border-slate-500 bg-white px-3 py-2 text-base font-normal; }
 select {
   appearance: none;
   padding-right: 2rem;
@@ -26,6 +28,7 @@ select {
   background-size: 5px 5px;
   background-repeat: no-repeat;
 }
+select:hover:enabled, select:active:enabled { @apply border-slate-700 bg-slate-50; }
 h1 { @apply text-3xl font-bold tracking-tight sm:text-4xl; }
 .muted { @apply text-slate-600; }
 .error { @apply rounded-lg bg-red-50 p-3 text-red-800; }
@@ -42,10 +45,15 @@ h1 { @apply text-3xl font-bold tracking-tight sm:text-4xl; }
 .login-panel { @apply grid w-full max-w-md gap-4 rounded-2xl border border-slate-200 bg-white p-7 shadow-sm sm:p-9; }
 .login-panel .brand { @apply mb-4; }
 .topbar { @apply border-b border-slate-200 bg-white; }
-.topbar-inner { @apply flex min-h-16 flex-wrap items-center gap-x-6 gap-y-3 py-3; }
-.topbar nav a { @apply rounded-md px-3 py-2 text-sm font-semibold text-slate-700; }
+.topbar-inner { @apply grid min-h-16 items-center gap-x-3 gap-y-2 py-3 lg:flex lg:flex-wrap lg:gap-x-6; }
+.topbar nav { @apply grid min-w-0 grid-cols-2 gap-1 sm:grid-cols-3 lg:flex lg:flex-wrap; }
+.topbar nav a { @apply flex min-h-11 min-w-11 items-center rounded-md px-2 py-2 text-sm font-semibold text-slate-700 sm:px-3; }
 .topbar nav a:hover, .topbar nav a[aria-current] { @apply bg-blue-50 text-blue-800; }
-.account { @apply ml-auto flex items-center gap-3; }
+.topbar nav a[aria-current] { @apply underline underline-offset-4; }
+.topbar nav a:active { @apply bg-blue-100; }
+.account { @apply ml-auto flex min-w-0 items-center gap-2 sm:gap-3; }
+.account > div { overflow-wrap: anywhere; }
+.account > button { @apply shrink-0; }
 .account strong, .account span { @apply block text-sm; }
 .account span { @apply text-slate-600; }
 .workspace { @apply py-7 sm:py-10; }
@@ -54,7 +62,7 @@ h1 { @apply text-3xl font-bold tracking-tight sm:text-4xl; }
 .schedule { @apply rounded-2xl border border-slate-200 bg-white shadow-sm; }
 .toolbar { @apply flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 p-4 sm:p-5; }
 .period { @apply flex flex-wrap items-center gap-3; }
-.week-buttons { @apply flex gap-1; }
+.week-buttons { @apply flex flex-wrap gap-1; }
 .filters { @apply flex flex-wrap items-end gap-2; }
 .schedule-state { @apply m-5; }
 .day { @apply grid gap-3 border-b border-slate-100 px-4 py-4 last:border-0 sm:grid-cols-[8rem_1fr] sm:px-5; }
@@ -72,10 +80,6 @@ h1 { @apply text-3xl font-bold tracking-tight sm:text-4xl; }
 .actions { @apply flex flex-wrap gap-1; }
 .task-control { @apply min-h-11; }
 summary.task-control { @apply list-item px-2 py-3; }
-.task-control:is(button, select):enabled { cursor: pointer; }
-.task-control:disabled { cursor: not-allowed; }
-.task-control:is(select, input, textarea) { border-color: #64748b; }
-.task-control:is(button, summary):active { text-decoration: underline; }
 dialog { @apply m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl sm:p-7; }
 dialog::backdrop { background: #10203980; }
 dialog h2 { @apply mb-4 text-xl font-bold; }

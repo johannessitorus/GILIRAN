@@ -200,7 +200,7 @@ export function Handovers({ user, onExpired, initialId = '' }: { user: User; onE
       <h1>Serah terima shift</h1>
       <div className="actions">
         <button disabled={pending || creating} onClick={reload}>Muat ulang</button>
-        {isEmployee && !creating && <button className="primary" disabled={pending} onClick={() => {
+        {isEmployee && !creating && <button className="primary" disabled={pending || rows === null} onClick={() => {
           open('')
           setCreating(true)
         }}>Buat draf</button>}
@@ -356,7 +356,9 @@ function DraftForm({ user, rows, source, report, pending, onExpired, onClose, on
   const [shiftError, setShiftError] = useState('')
   const [recipientError, setRecipientError] = useState('')
   const [retry, setRetry] = useState(0)
-  const outgoing = source ?? shifts?.find((shift) => shift.id === sourceId)
+  const activeShifts = shifts?.filter((shift) => shift.status !== 'CANCELLED')
+  const availableShifts = activeShifts?.filter((shift) => !rows.some((row) => row.source_assignment_id === shift.id))
+  const outgoing = source ?? availableShifts?.find((shift) => shift.id === sourceId)
   const endsAt = outgoing?.ends_at
   const [recipientWindow, setRecipientWindow] = useState(0)
   const windowStart = endsAt ? DateTime.fromISO(endsAt, { zone: 'utc' }).plus({ days: recipientWindow * 31 }).toISO() : null
@@ -367,7 +369,9 @@ function DraftForm({ user, rows, source, report, pending, onExpired, onClose, on
     const controller = new AbortController()
     list<Shift>('/assignments', {
       from: week.toUTC().toISO()!, to: week.plus({ weeks: 1 }).toUTC().toISO()!,
-    }, { signal: controller.signal }).then(setShifts).catch((error) => {
+    }, { signal: controller.signal }).then((items) => {
+      if (!controller.signal.aborted) setShifts(items)
+    }).catch((error) => {
       if (controller.signal.aborted) return
       if (error instanceof ApiError && error.status === 401) onExpired()
       else setShiftError(describeError(error))
@@ -433,12 +437,18 @@ function DraftForm({ user, rows, source, report, pending, onExpired, onClose, on
             <button type="button" onClick={() => changeWeek(1)}>Minggu berikutnya</button>
           </div>
         </div>
-        <label>Shift keluar<select required value={sourceId} disabled={!shifts} onChange={(event) => chooseSource(event.target.value)}>
+        <label>Shift keluar<select required value={sourceId} disabled={!availableShifts?.length}
+          aria-describedby="draft-outgoing-status" onChange={(event) => chooseSource(event.target.value)}>
           <option value="">Pilih shift keluar</option>
-          {shifts?.filter((shift) => shift.status !== 'CANCELLED' && !rows.some((row) => row.source_assignment_id === shift.id))
-            .map((shift) => <option key={shift.id} value={shift.id}>{shiftLabel(shift, shift.id, user)}</option>)}
+          {availableShifts?.map((shift) => <option key={shift.id} value={shift.id}>{shiftLabel(shift, shift.id, user)}</option>)}
         </select></label>
-        {!shifts && !shiftError && <p role="status">Memuat shift keluar…</p>}
+        <div id="draft-outgoing-status">
+          {shiftError ? <p role="alert" className="error">Shift keluar gagal dimuat. {shiftError}</p>
+            : !availableShifts ? <p role="status">Memuat shift keluar…</p>
+            : availableShifts.length === 0 && <p className="muted" role="status">{activeShifts?.length
+              ? 'Semua shift yang dapat dipilih pada minggu ini sudah punya laporan. Tutup draf untuk membuka laporan yang ada, atau pilih minggu lain.'
+              : 'Tidak ada shift keluar yang dapat dipilih pada minggu ini. Coba pilih minggu lain.'}</p>}
+        </div>
       </>}
       {outgoing && windowStart && <>
         <label>Shift penerima<select value={recipientId} onChange={(event) => setRecipientId(event.target.value)}>
@@ -460,7 +470,7 @@ function DraftForm({ user, rows, source, report, pending, onExpired, onClose, on
         </p>
       </>}
       {(shiftError || recipientError) && <div>
-        <p role="alert" className="error">{shiftError || recipientError}</p>
+        {recipientError && <p role="alert" className="error">{recipientError}</p>}
         <button type="button" onClick={() => {
           setShiftError('')
           setRecipientError('')
