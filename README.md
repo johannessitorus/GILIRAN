@@ -5,7 +5,7 @@ Employee Shift Swap & Handover Management System
 
 GILIRAN is a web-based application designed to manage employee shift schedules, shift exchange requests, supervisor approvals, and work handovers between consecutive shifts.
 
-## Project Objectives
+## Project Objectivessss
 
 - Manage employee shift schedules.
 - Support shift swap requests between employees.
