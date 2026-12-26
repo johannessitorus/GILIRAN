@@ -218,6 +218,46 @@ test('notifikasi menampilkan pemuatan, kegagalan dan navigasi dua halaman setela
   await expect(previous).toBeDisabled()
 })
 
+for (const [hash, path, loaded] of [
+  ['jadwal', '/assignments', '.day'],
+  ['tukar-shift', '/swaps', 'text=Belum ada permintaan tukar shift.'],
+  ['serah-terima', '/handovers', 'text=Belum ada laporan serah terima.'],
+  ['notifikasi', '/notifications', 'text=Belum ada notifikasi.'],
+  ['audit', '/audit-logs', 'text=Belum ada aktivitas yang tercatat'],
+]) {
+  test(hash + ' memulihkan daftar setelah gangguan pada lima ukuran layar', async ({ page }) => {
+    test.setTimeout(90_000)
+    let release
+    let pending
+    let failing = true
+    await mockSession(page, 'SUPERVISOR', {
+      [path]: async route => {
+        if (!failing) return route.fulfill({ json: list([]) })
+        await pending
+        return route.fulfill({ status: 503, json: {} })
+      },
+    })
+    for (const width of [320, 375, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      failing = true
+      pending = new Promise(resolve => { release = resolve })
+      await page.goto('/?width=' + width + '#' + hash)
+      try {
+        await expect(page.getByRole('status').filter({ hasText: /^Memuat (jadwal|permintaan|laporan|notifikasi|riwayat audit)/ })).toBeVisible()
+      } finally {
+        release()
+      }
+      await expect(page.getByRole('alert')).toContainText(/tersedia/)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+      failing = false
+      await page.getByRole('button', { name: 'Muat ulang', exact: true }).click()
+      await expect(page.locator(loaded).first()).toBeVisible()
+      await expect(page.getByRole('alert')).toHaveCount(0)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    }
+  })
+}
+
 test('semua halaman sesuai peran pada lima lebar Chromium', async ({ page }) => {
   test.setTimeout(120_000)
   const errors = []
