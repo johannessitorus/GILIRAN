@@ -64,9 +64,9 @@ test('nama 120 karakter tidak membuat Kelola usaha melebar, dan kontrol dapat di
     )
     expect(dimensions.every(([w, h]) => w >= 44 && h >= 44)).toBe(true)
   }
-  await page.getByRole('link', { name: 'Jadwal organisasi' }).click()
-  await expect(page.getByRole('link', { name: 'Jadwal organisasi' })).toHaveAttribute('aria-current', 'page')
-  await expect(page).toHaveTitle('Jadwal organisasi | GILIRAN')
+  await page.getByRole('link', { name: 'Jadwal usaha' }).click()
+  await expect(page.getByRole('link', { name: 'Jadwal usaha' })).toHaveAttribute('aria-current', 'page')
+  await expect(page).toHaveTitle('Jadwal usaha | GILIRAN')
   const next = page.getByRole('button', { name: 'Minggu berikutnya' })
   await expect(next).toHaveCSS('cursor', 'pointer')
   const rect = await next.boundingBox()
@@ -202,6 +202,26 @@ test('kegagalan pemeriksaan sesi memiliki judul dan bisa dipulihkan', async ({ p
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Sesi tidak dapat diperiksa' })).toBeVisible()
   await expect(page).toHaveTitle('Sesi tidak dapat diperiksa | GILIRAN')
-  await page.getByRole('button', { name: 'Coba lagi' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Layanan sedang tidak tersedia. Coba lagi.')
+  await page.getByRole('button', { name: 'Periksa sesi lagi' }).click()
   await expect(page.getByRole('heading', { name: 'Masuk' })).toBeVisible()
+})
+
+test('Tukar shift memuat ulang daftar dari kepala halaman pada HP dan desktop', async ({ page }) => {
+  let attempt = 0
+  await mockSession(page, 'SUPERVISOR', {
+    '/swaps': (route) => ++attempt === 1 ? route.fulfill({ status: 503, json: {} })
+      : route.fulfill({ json: list([]) }),
+  })
+  await page.setViewportSize({ width: 375, height: 900 })
+  await page.goto('/#tukar-shift')
+  await expect(page.getByRole('alert')).toHaveText(/^Daftar permintaan gagal dimuat\./)
+  const reload = page.locator('main header').getByRole('button', { name: 'Muat ulang', exact: true })
+  await reload.click()
+  await expect(page.getByText('Belum ada permintaan tukar shift.')).toBeVisible()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const reloaded = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/swaps')
+  await reload.click()
+  expect((await reloaded).status()).toBe(200)
+  await expect(page.getByRole('region', { name: 'Daftar permintaan' })).toHaveCSS('box-shadow', 'none')
 })

@@ -118,6 +118,13 @@ export function Swaps({ user, onExpired, initialId = null }: { user: User; onExp
     setActionError('')
   }
 
+  function reload() {
+    setRows(null)
+    setDetail(null)
+    setActionError('')
+    setRefresh((value) => value + 1)
+  }
+
   async function decide(action: Action) {
     if (!detail || pending) return
     setPending(true)
@@ -139,15 +146,18 @@ export function Swaps({ user, onExpired, initialId = null }: { user: User; onExp
   }
 
   return <>
-    <section className="page-heading">
+    <header className="page-heading">
       <h1>Tukar shift</h1>
-      {user.role === 'EMPLOYEE' && !creating && <button className="primary" disabled={pending} onClick={() => {
-        setCreating(true)
-        setSelected(null)
-        setDetail(null)
-        setActionError('')
-      }}>Ajukan pertukaran</button>}
-    </section>
+      <div className="actions">
+        <button disabled={pending || creating} onClick={reload}>Muat ulang</button>
+        {user.role === 'EMPLOYEE' && !creating && <button className="primary" disabled={pending} onClick={() => {
+          setCreating(true)
+          setSelected(null)
+          setDetail(null)
+          setActionError('')
+        }}>Ajukan pertukaran</button>}
+      </div>
+    </header>
     {creating && <SwapForm user={user} onExpired={onExpired} onClose={() => setCreating(false)} onCreated={(id) => {
       select(id)
       showFeedback('Permintaan dikirim dan menunggu keputusan rekan.')
@@ -155,17 +165,9 @@ export function Swaps({ user, onExpired, initialId = null }: { user: User; onExp
     }} />}
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(16rem,1fr)_2fr]">
       <section className="schedule grid gap-3 p-4 sm:p-5" aria-labelledby="swap-list">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="swap-list" className="text-lg font-semibold">Daftar permintaan</h2>
-          {!listError && <button disabled={pending} onClick={() => {
-            setDetail(null)
-            setRefresh((value) => value + 1)
-          }}>Muat ulang</button>}
-        </div>
-        {listError ? <div className="grid gap-2">
-          <p role="alert" className="error">{listError}</p>
-          <button onClick={() => setRefresh((value) => value + 1)}>Muat ulang</button>
-        </div> : !rows ? <p role="status">Memuat permintaan…</p> : rows.length === 0 ? (
+        <h2 id="swap-list" className="text-lg font-semibold">Daftar permintaan</h2>
+        {listError ? <p role="alert" className="error">Daftar permintaan gagal dimuat. {listError}</p>
+          : !rows ? <p role="status">Memuat permintaan…</p> : rows.length === 0 ? (
           <p className="muted">Belum ada permintaan tukar shift.</p>
         ) : <ul className="grid gap-2">{rows.map((row) => (
           <li key={row.id}><button type="button" disabled={pending || creating} aria-pressed={selected === row.id}
@@ -184,8 +186,6 @@ export function Swaps({ user, onExpired, initialId = null }: { user: User; onExp
           <button onClick={() => setRefresh((value) => value + 1)}>Muat ulang rincian</button>
         </div> : !detail ? <p role="status">Memuat rincian…</p> : <>
           <dl className="grid gap-3 sm:grid-cols-2">
-            <div><dt className="font-semibold">Status</dt><dd>{statuses[detail.status]}</dd></div>
-            <div><dt className="font-semibold">Tenggat</dt><dd>{formatTime(detail.expires_at, zone)}</dd></div>
             {([['Shift asal', detail.source_assignment_id], ['Shift tujuan', detail.target_assignment_id]] as const)
               .map(([label, id]) => {
                 const shift = shifts.find((entry) => entry.id === id)
@@ -194,6 +194,8 @@ export function Swaps({ user, onExpired, initialId = null }: { user: User; onExp
                     ? `${formatTime(shift.starts_at, zone)} – ${formatTime(shift.ends_at, zone)}`
                     : `Penugasan #${id}`}</dd></div>
               })}
+            <div><dt className="font-semibold">Status</dt><dd>{statuses[detail.status]}</dd></div>
+            <div><dt className="font-semibold">Tenggat keputusan</dt><dd>{formatTime(detail.expires_at, zone)}</dd></div>
             <div className="sm:col-span-2"><dt className="font-semibold">Alasan pengajuan</dt>
               <dd className="whitespace-pre-wrap break-words">{detail.reason}</dd></div>
             {detail.terminal_reason && <div className="sm:col-span-2"><dt className="font-semibold">Hasil keputusan</dt>

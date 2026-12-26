@@ -51,11 +51,14 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   })
 
   if (response.status === 204) return undefined as T
+  if (response.status >= 500) {
+    throw new ApiError(response.status, '', 'Layanan sedang tidak tersedia. Coba lagi.')
+  }
   const body = await response.json().catch(() => null)
   if (!response.ok || body === null) {
     const fields = body?.error?.details?.fields as Record<string, string[]> | undefined
     const message = fields ? Object.values(fields).flat().join(' ') : body?.error?.message
-    throw new ApiError(response.status, body?.error?.code ?? '', message ?? 'API tidak merespons seperti yang diharapkan.')
+    throw new ApiError(response.status, body?.error?.code ?? '', message ?? 'Tindakan tidak dapat diselesaikan. Coba lagi.')
   }
   return body as T
 }
@@ -92,5 +95,5 @@ export async function write<T>(path: string, method: 'POST' | 'PATCH' | 'DELETE'
 }
 
 export function errorMessage(error: unknown) {
-  return error instanceof ApiError ? error.message : 'Koneksi ke server gagal. Coba lagi.'
+  return error instanceof ApiError ? error.message : 'Koneksi terputus. Periksa koneksi lalu coba lagi.'
 }

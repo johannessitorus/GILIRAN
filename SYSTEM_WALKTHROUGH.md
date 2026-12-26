@@ -14,7 +14,7 @@ Browser menjalankan aplikasi React dengan rute berbasis hash. Laravel menerima p
 
 | Peran di UI | Peran API | Yang terlihat dan dapat dilakukan |
 |---|---|---|
-| Owner | `ADMIN` | Melihat **Jadwal organisasi**, menyaring jadwal berdasarkan departemen, membaca pertukaran dan laporan serah terima, serta membuka **Riwayat audit** di usaha sendiri. Di **Kelola usaha**, Owner dapat membuat departemen dan mengundang Supervisor atau Karyawan. API juga memberi Owner hak membuat dan mengubah pengguna serta departemen. |
+| Owner | `ADMIN` | Melihat **Jadwal usaha**, menyaring jadwal berdasarkan departemen, membaca pertukaran dan laporan serah terima, serta membuka **Riwayat audit** di usaha sendiri. Di **Kelola usaha**, Owner dapat membuat departemen dan mengundang Supervisor atau Karyawan. API juga memberi Owner hak membuat dan mengubah pengguna serta departemen. |
 | Supervisor | `SUPERVISOR` | Melihat **Jadwal tim**, menambah, mengubah, atau membatalkan penugasan yang masih memenuhi syarat di departemennya, mengambil keputusan akhir atas pertukaran yang diterima rekan, membaca laporan departemen, mengubah status tugas pada laporan terkirim, dan melihat audit departemen. |
 | Karyawan | `EMPLOYEE` | Melihat **Jadwal saya**, mengajukan atau menanggapi pertukaran yang melibatkannya, mengelola draf serah terima milik shift keluar, serta mengakui laporan dan memperbarui tugas saat berwenang sebagai pemilik shift penerima. Pilihan shift rekan menampilkan informasi terbatas dari tim sendiri. |
 
@@ -30,7 +30,7 @@ Skenario contoh memakai satu toko, satu Owner, satu Supervisor, serta dua akun K
 
 Mulai dari halaman **Masuk**. Pilih **Daftarkan usaha**, isi **Nama**, **Nama usaha**, dan **Email**, lalu klik **Kirim tautan**. GILIRAN menampilkan pemberitahuan bersyarat. Pengguna menyelesaikan pendaftaran melalui email **Aktifkan akun Owner GILIRAN**. Dalam mode `MAIL_MAILER=log`, ambil tautan di log Laravel sesuai panduan setup.
 
-Buka tautan, isi **Kata sandi baru** dan konfirmasinya, lalu klik **Aktifkan akun Owner**. Saat berhasil, server membuat akun Owner, departemen **Utama**, dan tipe shift **Pagi** di departemen tersebut. Setelah masuk dengan akun baru, Owner melihat **Jadwal organisasi**. Akun ini hanya memiliki akses ke usaha yang baru dibuat.
+Buka tautan, isi **Kata sandi baru** dan konfirmasinya, lalu klik **Aktifkan akun Owner**. Saat berhasil, server membuat akun Owner, departemen **Utama**, dan tipe shift **Pagi** di departemen tersebut. Setelah masuk dengan akun baru, Owner melihat **Jadwal usaha**. Akun ini hanya memiliki akses ke usaha yang baru dibuat.
 
 Buka **Kelola usaha**. **Tambahkan cabang atau departemen** menyimpan nama departemen dan memuat ulang daftar. Untuk demonstrasi penjadwalan, undang semua anggota ke **Utama** karena katalog **Pagi** sudah tersedia di sana. Di bagian **Undang anggota**, isi email, pilih peran dan departemen, lalu klik **Kirim undangan**. Untuk email baru, penerima membuka pesan **Terima undangan bergabung di GILIRAN**, mengisi nama dan kata sandi, lalu menerima undangan. Akun tersebut bergabung ke departemen dan peran yang dipilih Owner.
 
@@ -40,7 +40,7 @@ Tautan aktivasi berlaku 24 jam, undangan 72 jam, dan reset sandi 1 jam. Tautan y
 
 Masuk sebagai Supervisor. **Jadwal tim** menampilkan kalender per minggu, zona waktu, filter **Karyawan** dan **Status**, serta tombol **Muat ulang**. Gunakan **Minggu ini** atau panah minggu untuk melihat rentang yang diperlukan. Pilih **Tambah penugasan**, lalu isi karyawan, tipe shift, tanggal dan jam mulai, serta tanggal dan jam selesai.
 
-Sebagai contoh, pilih satu hari paling tidak tiga hari ke depan. Buat shift A pukul **08.00 sampai 12.00** dan shift B pukul **12.00 sampai 16.00**, keduanya bertipe **Pagi**. Setelah **Simpan**, aplikasi menampilkan konfirmasi dan memuat ulang kalender minggu yang sedang dibuka. Pindah minggu jika tanggal contoh berada di luar tampilan. Owner bisa menemukan dua penugasan itu dari **Jadwal organisasi**, sedangkan tiap karyawan melihat penugasan sendiri di **Jadwal saya**.
+Sebagai contoh, pilih satu hari paling tidak tiga hari ke depan. Buat shift A pukul **08.00 sampai 12.00** dan shift B pukul **12.00 sampai 16.00**, keduanya bertipe **Pagi**. Setelah **Simpan**, aplikasi menampilkan konfirmasi dan memuat ulang kalender minggu yang sedang dibuka. Pindah minggu jika tanggal contoh berada di luar tampilan. Owner melihat dua penugasan itu dari **Jadwal usaha**. Tiap karyawan melihat penugasan sendiri di **Jadwal saya**.
 
 Untuk shift malam, isikan tanggal selesai berikutnya jika jam selesai melewati tengah malam. Jam selesai `24.00` berarti pukul `00.00` pada hari berikutnya. Server mensyaratkan waktu mulai di masa depan, waktu selesai sesudah mulai, durasi maksimal 12 jam dan jeda antarsift minimal 11 jam per karyawan dengan nilai bawaan. Shift yang bertumpang tindih, karyawan atau tipe yang tidak sesuai, dan kualifikasi yang kurang akan ditolak. **Ubah** dan **Batalkan** hanya tersedia untuk penugasan terjadwal yang belum dimulai. Laporan serah terima yang sudah dikirim dapat menghalangi penjadwalan ulang atau pembatalan. [Kalender](frontend/src/schedule.tsx) · [Validasi penugasan](backend/app/Http/Controllers/FoundationController.php) · [Aturan benturan dan kualifikasi](backend/app/Services/ScheduleRules.php)
 

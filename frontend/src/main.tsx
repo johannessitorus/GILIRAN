@@ -37,7 +37,7 @@ function App() {
   const selectedId = /^[1-9][0-9]*$/.test(detailId) ? detailId : undefined
   const auditPage = page === 'audit' && user !== null && user.role !== 'EMPLOYEE'
   const businessPage = page === 'usaha' && user?.role === 'ADMIN'
-  const scheduleTitle = user ? { ADMIN: 'Jadwal organisasi', SUPERVISOR: 'Jadwal tim', EMPLOYEE: 'Jadwal saya' }[user.role] : 'Masuk'
+  const scheduleTitle = user ? { ADMIN: 'Jadwal usaha', SUPERVISOR: 'Jadwal tim', EMPLOYEE: 'Jadwal saya' }[user.role] : 'Masuk'
   const title = checking ? 'Memeriksa sesi' : startupError ? 'Sesi tidak dapat diperiksa'
     : isAccountPage(page) ? accountHeadings[page] : !user ? 'Masuk'
     : businessPage ? 'Kelola usaha' : auditPage ? 'Riwayat audit' : notificationsPage ? 'Notifikasi'
@@ -132,7 +132,7 @@ function App() {
         {checking ? <p role="status">Memeriksa sesi…</p> : startupError ? <>
           <h1>{title}</h1>
           <p role="alert" className="error">{startupError}</p>
-          <button className="primary" onClick={() => void restore()}>Coba lagi</button>
+          <button className="primary" onClick={() => void restore()}>Periksa sesi lagi</button>
         </> : <>
           <h1>Masuk</h1>
           <p className="muted">Masuk dengan akun kerja untuk membuka jadwal shift.</p>

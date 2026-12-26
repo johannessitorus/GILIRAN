@@ -13,9 +13,9 @@ GILIRAN adalah ruang kerja untuk Owner, Supervisor, dan Karyawan. Dalam sekali p
 | Elemen | Arah dan alasan |
 | --- | --- |
 | **Palet** | Gunakan latar kerja `#f3f6fb`, panel putih, dan teks utama `#182943`. Aksen biru menandai tindakan utama, navigasi aktif, dan fokus. Hijau, merah, dan netral dipakai untuk makna status. Sertakan label teks agar status tetap terbaca tanpa warna. |
-| **Tipografi** | Gunakan sans serif agar jadwal, formulir, dan label status mudah dipindai. CSS saat ini menyebut Inter, lalu `system-ui` dan `sans-serif`. Repository belum memuat berkas font Inter, sehingga font sistem dapat dipakai. Gunakan judul untuk orientasi dan huruf tebal untuk label yang memang penting. |
+| **Tipografi** | Gunakan `system-ui` dengan fallback `sans-serif` agar label, formulir, dan jadwal terbaca dengan font bawaan perangkat. Aplikasi dapat tampil tanpa menunggu unduhan font. |
 | **Jarak dan bentuk** | Gunakan batas yang konsisten untuk membedakan panel, jarak antarbagian untuk memisahkan pekerjaan, dan jarak lebih rapat di dalam satu shift atau laporan. Sudut panel lebih lebar daripada sudut kontrol. Bentuk kapsul dipakai pada label status. |
-| **Elevasi** | Jadikan dialog sebagai lapisan yang paling terlihat. Layar masuk saat ini memakai gradien radial, dan sejumlah panel memakai bayangan ringan. Keduanya masih perlu dievaluasi dalam temuan audit 10. |
+| **Elevasi** | Gunakan latar netral dan batas tipis pada panel biasa. Simpan bayangan untuk dialog agar lapisan yang meminta keputusan terlihat jelas. |
 | **Elemen berulang** | Pertahankan urutan identitas shift, waktu, status, dan tindakan pada bagian yang relevan. Monogram G dan biru membantu orientasi antarhalaman. |
 
 ## Susunan menurut halaman
@@ -24,7 +24,7 @@ GILIRAN adalah ruang kerja untuk Owner, Supervisor, dan Karyawan. Dalam sekali p
 | --- | --- |
 | **Masuk dan akun** | Formulir menjadi pusat perhatian. Judul menamai tindakan yang sedang dilakukan, seperti aktivasi Owner atau penerimaan undangan. |
 | **Jadwal** | Minggu aktif dan hari kerja menjadi acuan. Tampilkan waktu dalam format 24 jam dan cantumkan zona waktu di kalender. Jadwal lokal memakai WIB. Pertahankan status dan aksi edit atau batal dekat penugasan yang bersangkutan. |
-| **Tukar shift** | Daftar membantu pengguna menemukan permintaan. Rincian menampilkan pasangan shift, status keputusan, dan tindakan yang tersedia bagi perannya. |
+| **Tukar shift** | Daftar membantu pengguna menemukan permintaan. Rincian menampilkan pasangan shift terlebih dahulu, diikuti status dan tenggat keputusan. Letakkan tombol Muat ulang pada kepala halaman, seperti di Serah terima, Notifikasi, dan Riwayat audit. |
 | **Serah terima** | Rincian mengutamakan shift keluar, shift penerima, isi laporan, dan tugas lanjutan. Beri teks khusus ketika suatu bagian belum diisi. |
 | **Notifikasi dan riwayat audit** | Susun aktivitas secara kronologis. Cantumkan tindakan, waktu, dan tautan atau rincian yang membantu pengguna menindaklanjuti entri. |
 | **Kelola usaha** | Pisahkan pengelolaan cabang atau departemen dari formulir undangan. Jelaskan syarat yang belum terpenuhi jika undangan belum bisa dikirim. |

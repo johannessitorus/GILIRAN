@@ -84,7 +84,7 @@ test('Owner, Supervisor, dan Karyawan menyelesaikan alur utama lewat API Laravel
   await page.getByRole('button', { name: 'Kirim tautan' }).click()
   await expect(page.locator('main .feedback-card')).toContainText('cek email Anda untuk membuka tautan aktivasi')
   await confirmAccount(page, owner, 'verify-owner', password)
-  await login(page, owner, password, 'Jadwal organisasi')
+  await login(page, owner, password, 'Jadwal usaha')
 
   await page.getByRole('link', { name: 'Kelola usaha' }).click()
   await expect(page.getByRole('listitem').filter({ hasText: 'Utama' })).toBeVisible()
@@ -106,8 +106,9 @@ test('Owner, Supervisor, dan Karyawan menyelesaikan alur utama lewat API Laravel
   await login(page, supervisor, password, 'Jadwal tim')
   await page.getByRole('button', { name: 'Minggu berikutnya' }).click()
   const future = []
-  for (const [index, account] of [outgoing, recipient].entries()) {
-    const day = nextWeek.plus({ days: index + 2 }).toISODate()
+  for (const [index, account] of [outgoing, recipient, outgoing, recipient, outgoing].entries()) {
+    const conflict = index === 4
+    const day = nextWeek.plus({ days: conflict ? 2 : index + 2 }).toISODate()
     await page.getByRole('button', { name: /Tambah penugasan/ }).click()
     const dialog = page.getByRole('dialog')
     await dialog.locator('select[name=employee_id]').selectOption(fixture.employees[account.email])
@@ -116,11 +117,15 @@ test('Owner, Supervisor, dan Karyawan menyelesaikan alur utama lewat API Laravel
     await dialog.getByLabel('Jam mulai').fill('08.00')
     await dialog.getByLabel('Tanggal selesai').fill(day)
     await dialog.getByLabel('Jam selesai').fill('16.00')
-    future.push(await submit(page, 'POST', '/assignments', 201, () =>
-      dialog.getByRole('button', { name: 'Simpan', exact: true }).click()))
+    const saved = await submit(page, 'POST', '/assignments', conflict ? 409 : 201, () =>
+      dialog.getByRole('button', { name: 'Simpan', exact: true }).click())
+    if (conflict) {
+      await expect(dialog.getByRole('alert')).toHaveText('Penugasan bertumpang tindih dengan shift lain.')
+      await dialog.getByRole('button', { name: 'Tutup', exact: true }).click()
+    } else future.push(saved)
     await expect(dialog).toBeHidden()
   }
-  await expect(page.locator('.shift-time').filter({ hasText: '08.00' })).toHaveCount(2)
+  await expect(page.locator('.shift-time').filter({ hasText: '08.00' })).toHaveCount(4)
   await logout(page)
 
   await login(page, outgoing, password, 'Jadwal saya')
@@ -130,23 +135,33 @@ test('Owner, Supervisor, dan Karyawan menyelesaikan alur utama lewat API Laravel
   })
   expect(forbiddenAudit.status()).toBe(403)
   await page.getByRole('link', { name: 'Tukar shift', exact: true }).click()
-  await page.getByRole('button', { name: 'Ajukan pertukaran' }).click()
-  await page.getByRole('button', { name: 'Minggu berikutnya' }).click()
-  await page.getByLabel('Shift saya').selectOption(future[0].id)
-  await page.getByLabel('Shift rekan').selectOption(future[1].id)
-  await page.getByLabel('Alasan pertukaran').fill('Uji pertukaran melalui browser.')
-  const swap = await submit(page, 'POST', '/swaps', 201, () =>
-    page.getByRole('button', { name: 'Kirim permintaan' }).click())
-  expect(swap.status).toBe('PENDING_PEER')
+  const swaps = []
+  for (const index of [0, 2]) {
+    await page.getByRole('button', { name: 'Ajukan pertukaran' }).click()
+    await page.getByRole('button', { name: 'Minggu berikutnya' }).click()
+    await page.getByLabel('Shift saya').selectOption(future[index].id)
+    await page.getByLabel('Shift rekan').selectOption(future[index + 1].id)
+    await page.getByLabel('Alasan pertukaran').fill('Uji pertukaran melalui browser.')
+    const created = await submit(page, 'POST', '/swaps', 201, () =>
+      page.getByRole('button', { name: 'Kirim permintaan' }).click())
+    expect(created.status).toBe('PENDING_PEER')
+    swaps.push(created)
+  }
+  const [swap, refused] = swaps
   await logout(page)
 
   await login(page, recipient, password, 'Jadwal saya')
+  await page.goto('/#tukar-shift?id=' + refused.id)
+  const rejected = await submit(page, 'POST', '/swaps/' + refused.id + '/peer-reject', 200, () =>
+    page.getByRole('button', { name: 'Tolak', exact: true }).click())
+  expect(rejected.status).toBe('REJECTED')
   await page.goto('/#tukar-shift?id=' + swap.id)
   const accepted = await submit(page, 'POST', '/swaps/' + swap.id + '/accept', 200, () =>
     page.getByRole('button', { name: 'Terima', exact: true }).click())
   expect(accepted.status).toBe('PENDING_APPROVAL')
   await logout(page)
 
+  await page.setViewportSize({ width: 1440, height: 900 })
   await login(page, supervisor, password, 'Jadwal tim')
   await page.goto('/#tukar-shift?id=' + swap.id)
   const approved = await submit(page, 'POST', '/swaps/' + swap.id + '/approve', 200, () =>
@@ -154,7 +169,7 @@ test('Owner, Supervisor, dan Karyawan menyelesaikan alur utama lewat API Laravel
   expect(approved.status).toBe('APPROVED')
   await page.getByRole('link', { name: 'Jadwal tim' }).click()
   await page.getByRole('button', { name: 'Minggu berikutnya' }).click()
-  for (const [index, account] of [recipient, outgoing].entries()) {
+  for (const [index, account] of [recipient, outgoing, outgoing, recipient].entries()) {
     const swapped = await page.request.get('/api/v1/assignments/' + future[index].id, {
       headers: { Accept: 'application/json', Referer: 'http://localhost:5174/' },
     })
@@ -163,6 +178,7 @@ test('Owner, Supervisor, dan Karyawan menyelesaikan alur utama lewat API Laravel
   }
   await logout(page)
 
+  await page.setViewportSize({ width: 375, height: 900 })
   await login(page, outgoing, password, 'Jadwal saya')
   await page.getByRole('link', { name: 'Serah terima' }).click()
   await page.getByRole('button', { name: 'Buat draf' }).click()
@@ -182,6 +198,15 @@ test('Owner, Supervisor, dan Karyawan menyelesaikan alur utama lewat API Laravel
   const sent = await submit(page, 'POST', '/handovers/' + report.id + '/submit', 200, () =>
     page.getByRole('button', { name: 'Kirim laporan' }).click())
   expect(sent.status).toBe('SUBMITTED')
+  await expect(page.getByRole('heading', { name: 'Laporan #' + report.id + ' · Terkirim' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Akui penerimaan' })).toHaveCount(0)
+  const csrf = (await page.context().cookies()).find((cookie) => cookie.name === 'XSRF-TOKEN')
+  expect(csrf).toBeDefined()
+  const forbiddenAcknowledgement = await page.request.post('/api/v1/handovers/' + report.id + '/acknowledge', {
+    headers: { Accept: 'application/json', Referer: 'http://localhost:5174/', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) },
+    data: { version: sent.version },
+  })
+  expect(forbiddenAcknowledgement.status()).toBe(403)
   await logout(page)
 
   await login(page, recipient, password, 'Jadwal saya')
@@ -199,7 +224,7 @@ test('Owner, Supervisor, dan Karyawan menyelesaikan alur utama lewat API Laravel
   expect(completed.status).toBe('DONE')
   await logout(page)
 
-  await login(page, owner, password, 'Jadwal organisasi')
+  await login(page, owner, password, 'Jadwal usaha')
   await page.getByRole('link', { name: 'Riwayat audit' }).click()
   for (const title of [/Status tugas diubah/, /Penerimaan diakui/, /Pemilik shift ditukar/]) {
     await expect(page.getByRole('heading', { name: title }).first()).toBeVisible()
@@ -212,6 +237,6 @@ test('Owner, Supervisor, dan Karyawan menyelesaikan alur utama lewat API Laravel
   await expect(page.locator('main .feedback-card')).toContainText('cek email Anda untuk membuka tautan reset')
   const newPassword = randomBytes(16).toString('hex')
   await confirmAccount(page, owner, 'reset-password', newPassword)
-  await login(page, owner, newPassword, 'Jadwal organisasi')
+  await login(page, owner, newPassword, 'Jadwal usaha')
   await logout(page)
 })
