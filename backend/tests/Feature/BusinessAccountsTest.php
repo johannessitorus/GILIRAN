@@ -4,10 +4,12 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use RuntimeException;
+use Symfony\Component\Mime\Email;
 use Tests\TestCase;
 
 final class BusinessAccountsTest extends TestCase
@@ -27,7 +29,7 @@ final class BusinessAccountsTest extends TestCase
     {
         parent::setUp();
         Mail::shouldReceive('raw')->andReturnUsing(function (string $body, callable $configure) {
-            $message = new \Illuminate\Mail\Message(new \Symfony\Component\Mime\Email());
+            $message = new Message(new Email);
             $configure($message);
             $this->messages[$message->getSymfonyMessage()->getTo()[0]->getAddress()] = $body;
         });

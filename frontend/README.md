@@ -59,7 +59,10 @@ Dari root proyek, siapkan dependensi Laravel dan `backend/.env` sesuai [panduan 
 
 ```powershell
 docker compose -p giliran-e2e -f backend/compose.yaml up -d --wait db
-docker compose -p giliran-e2e -f backend/compose.yaml run --rm -d --name giliran-e2e-api -p 127.0.0.1:8002:8000 -e MAIL_MAILER=log -e SANCTUM_STATEFUL_DOMAINS=localhost:5174 -e FRONTEND_URL=http://localhost:5174 -e GILIRAN_E2E_FIXTURES=1 -e LOG_CHANNEL=single api
+$dbUji = 'giliran_test_browser_' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+docker compose -p giliran-e2e -f backend/compose.yaml exec -T db createdb -U giliran $dbUji
+if ($LASTEXITCODE -ne 0) { throw 'Database uji gagal dibuat.' }
+docker compose -p giliran-e2e -f backend/compose.yaml run --rm -d --name giliran-e2e-api -p 127.0.0.1:8002:8000 -e "DB_DATABASE=$dbUji" -e MAIL_MAILER=log -e SANCTUM_STATEFUL_DOMAINS=localhost:5174 -e FRONTEND_URL=http://localhost:5174 -e GILIRAN_E2E_FIXTURES=1 -e LOG_CHANNEL=single api
 ```
 
 Setelah `curl.exe --fail http://127.0.0.1:8002/up` berhasil, jalankan migrasi dan tes dari root.
@@ -69,7 +72,7 @@ docker exec -w /srv/giliran giliran-e2e-api php artisan migrate --force
 npm.cmd --prefix frontend run test:e2e:local
 ```
 
-Tes membuat usaha dan akun fiktif dari browser, mengambil tautan akun dari log, serta menguji penjadwalan WIB, keputusan pertukaran, pelaporan, tugas, dan audit. Fixture menyiapkan tipe shift dan dua penugasan lampau untuk memeriksa pengakuan penerimaan tanpa menunggu shift dimulai. Jika pengulangan langsung terkena batas percobaan API, tunggu satu menit sebelum menjalankan ulang.
+Tes membuat usaha dan akun fiktif dari browser, mengambil tautan akun dari log, serta menguji penjadwalan WIB, keputusan pertukaran, pelaporan, tugas, dan audit. Fixture menyiapkan tipe shift dan dua penugasan lampau untuk memeriksa pengakuan penerimaan tanpa menunggu shift dimulai. Untuk menguji kedaluwarsa, fixture memundurkan waktu permintaan milik akun uji. Gunakan database khusus dengan awalan `giliran_test`. Jika pengulangan langsung terkena batas percobaan API, tunggu satu menit sebelum menjalankan ulang.
 
 Jika Playwright tidak dapat mengelola proses Vite pada Windows, jalankan Vite uji dari folder `frontend` pada terminal terpisah.
 

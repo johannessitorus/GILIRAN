@@ -13,15 +13,36 @@ if (getenv('GILIRAN_E2E_FIXTURES') !== '1' || ! $app->environment('local')) {
     exit(1);
 }
 
-[$script, $supervisorEmail, $outgoingEmail, $recipientEmail] = $argv;
+if (! str_starts_with(DB::connection()->getDatabaseName(), 'giliran_test')) {
+    throw new RuntimeException('Gunakan database khusus pengujian dengan awalan giliran_test.');
+}
 
-$fixture = DB::transaction(function () use ($supervisorEmail, $outgoingEmail, $recipientEmail) {
+if (($argv[1] ?? '') === 'expire-swap') {
+    [, , $email, $id] = $argv;
+    if (! str_ends_with($email, '@giliran.test')) {
+        throw new RuntimeException('Gunakan akun uji.');
+    }
+    $actor = DB::table('users')->where('email', $email)->sole();
+    $updated = DB::table('shift_swap_requests')->where('id', $id)->where('requester_id', $actor->id)
+        ->where('status', 'PENDING_PEER')->update([
+            'created_at' => now()->subHours(2), 'expires_at' => now()->subHour(),
+        ]);
+    if ($updated !== 1) {
+        throw new RuntimeException('Permintaan uji tidak ditemukan.');
+    }
+
+    exit(0);
+}
+
+[$script, $supervisorEmail, $outgoingEmail, $recipientEmail, $replacementEmail] = $argv;
+
+$fixture = DB::transaction(function () use ($supervisorEmail, $outgoingEmail, $recipientEmail, $replacementEmail) {
     $supervisor = DB::table('users')->where('role', 'SUPERVISOR')->where('email', $supervisorEmail)->sole();
     $department = $supervisor->department_id;
     $employees = DB::table('users')->where('role', 'EMPLOYEE')->where('department_id', $department)
-        ->whereIn('email', [$outgoingEmail, $recipientEmail])->pluck('id', 'email');
-    if ($employees->count() !== 2) {
-        throw new RuntimeException('Fixture memerlukan dua karyawan di departemen Supervisor.');
+        ->whereIn('email', [$outgoingEmail, $recipientEmail, $replacementEmail])->pluck('id', 'email');
+    if ($employees->count() !== 3) {
+        throw new RuntimeException('Fixture memerlukan tiga karyawan di departemen Supervisor.');
     }
 
     $type = DB::table('shift_types')->insertGetId([
