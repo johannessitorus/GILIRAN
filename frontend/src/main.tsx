@@ -1,16 +1,36 @@
 import { createRoot } from 'react-dom/client'
-import { useCallback, useEffect, useState } from 'react'
+import { Component, lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, errorMessage, read, write } from './api'
 import type { User } from './api'
-import { Schedule } from './schedule'
-import { Swaps } from './swaps'
-import { Handovers } from './handovers'
-import { AuditLog } from './audit'
-import { Notifications } from './notifications'
 import { FeedbackNotice, FeedbackProvider, useFeedback } from './feedback'
-import { AccountForm, Business, accountHeadings, isAccountPage } from './accounts'
+import { accountHeadings, isAccountPage } from './accountRoutes'
+import { Schedule } from './schedule'
 import './style.css'
+
+const Swaps = lazy(async () => ({ default: (await import('./swaps')).Swaps }))
+const Handovers = lazy(async () => ({ default: (await import('./handovers')).Handovers }))
+const AuditLog = lazy(async () => ({ default: (await import('./audit')).AuditLog }))
+const Notifications = lazy(async () => ({ default: (await import('./notifications')).Notifications }))
+const AccountForm = lazy(async () => ({ default: (await import('./accounts')).AccountForm }))
+const Business = lazy(async () => ({ default: (await import('./accounts')).Business }))
+
+class PageBoundary extends Component<{ children: React.ReactNode }> {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  render() {
+    if (this.state.failed) return <section>
+      <h1>Halaman gagal dimuat</h1>
+      <p role="alert">Periksa koneksi lalu muat ulang halaman.</p>
+      <button className="primary" onClick={() => location.reload()}>Muat ulang halaman</button>
+    </section>
+    return <Suspense fallback={<p role="status">Memuat halaman…</p>}>{this.props.children}</Suspense>
+  }
+}
 
 const roles = { ADMIN: 'Owner', SUPERVISOR: 'Supervisor', EMPLOYEE: 'Karyawan' }
 
@@ -97,12 +117,14 @@ function App() {
     return <main className="login" tabIndex={-1}><section className="login-panel">
       <Brand signedIn={Boolean(user)} />
       <FeedbackNotice />
-      <AccountForm key={route} mode={page} token={token} user={user} onComplete={(message) => {
-        location.hash = user ? 'jadwal' : 'masuk'
-        showFeedback(message)
-        setAuthError('')
-        if (user && page === 'reset-password') void restore()
-      }} />
+      <PageBoundary key={route}>
+        <AccountForm mode={page} token={token} user={user} onComplete={(message) => {
+          location.hash = user ? 'jadwal' : 'masuk'
+          showFeedback(message)
+          setAuthError('')
+          if (user && page === 'reset-password') void restore()
+        }} />
+      </PageBoundary>
       {user && page === 'accept-invite' && <button disabled={pending} onClick={() => void logout()}>Keluar untuk ganti akun</button>}
       {authError && <p role="alert" className="error">{authError}</p>}
     </section></main>
@@ -172,12 +194,14 @@ function App() {
     <main className="frame workspace" tabIndex={-1}>
       <FeedbackNotice />
       {authError && <p role="alert" className="error">{authError}</p>}
-      {businessPage ? <Business onExpired={expire} /> : swapPage
-        ? <Swaps key={user.id + ':' + route} user={user} onExpired={expire} initialId={selectedId} />
-        : handoverPage ? <Handovers key={user.id + ':' + route} user={user} onExpired={expire} initialId={selectedId} />
-        : notificationsPage ? <Notifications key={user.id} zone={user.organization_timezone} onExpired={expire} />
-        : auditPage ? <AuditLog key={user.id} zone={user.organization_timezone} onExpired={expire} />
-        : <Schedule key={user.id} user={user} title={scheduleTitle} onExpired={expire} />}
+      <PageBoundary key={[user.id, user.role, user.organization_timezone, route].join(':')}>
+        {businessPage ? <Business onExpired={expire} /> : swapPage
+          ? <Swaps user={user} onExpired={expire} initialId={selectedId} />
+          : handoverPage ? <Handovers user={user} onExpired={expire} initialId={selectedId} />
+          : notificationsPage ? <Notifications zone={user.organization_timezone} onExpired={expire} />
+          : auditPage ? <AuditLog zone={user.organization_timezone} onExpired={expire} />
+          : <Schedule user={user} title={scheduleTitle} onExpired={expire} />}
+      </PageBoundary>
     </main>
   </>
 }

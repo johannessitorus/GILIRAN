@@ -23,9 +23,32 @@ export function Schedule({ user, title, onExpired }: { user: User; title: string
   const [status, setStatus] = useState('')
   const [refresh, setRefresh] = useState(0)
   const [error, setError] = useState('')
+  const [catalogError, setCatalogError] = useState('')
   const [editor, setEditor] = useState<Editor | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const showFeedback = useFeedback()
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const options = { signal: controller.signal }
+    setCatalog(null)
+    setCatalogError('')
+    Promise.all([
+      admin || supervisor ? list<Option>('/users', { role: 'EMPLOYEE' }, options) : [],
+      admin ? list<Option>('/departments', {}, options) : [],
+      list<Option>('/shift-types', {}, options),
+    ]).then(([employees, departments, types]) => {
+      if (controller.signal.aborted) return
+      const available = admin ? departments : employees
+      setScope(current => available.some(option => option.id === current) ? current : '')
+      setCatalog({ employees, departments, types })
+    }).catch((failure) => {
+      if (controller.signal.aborted) return
+      if (failure instanceof ApiError && failure.status === 401) onExpired()
+      else setCatalogError(errorMessage(failure))
+    })
+    return () => controller.abort()
+  }, [admin, supervisor, onExpired, refresh])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -41,15 +64,8 @@ export function Schedule({ user, title, onExpired }: { user: User; title: string
 
     async function load() {
       try {
-        const data = await Promise.all([
-          list<Assignment>('/assignments', filters, options),
-          admin || supervisor ? list<Option>('/users', { role: 'EMPLOYEE' }, options) : [],
-          admin ? list<Option>('/departments', {}, options) : [],
-          list<Option>('/shift-types', {}, options),
-        ])
+        const assignments = await list<Assignment>('/assignments', filters, options)
         if (controller.signal.aborted) return
-        const [assignments, employees, departments, types] = data
-        setCatalog({ employees, departments, types })
         setRows(assignments)
       } catch (failure) {
         if (controller.signal.aborted) return
@@ -60,9 +76,18 @@ export function Schedule({ user, title, onExpired }: { user: User; title: string
 
     void load()
     return () => controller.abort()
-  }, [week, scope, status, admin, supervisor, onExpired, refresh])
+  }, [week, scope, status, admin, onExpired, refresh])
 
   const days = Array.from({ length: 7 }, (_, index) => week.plus({ days: index }))
+  const boundaries = [...days, week.plus({ days: 7 })].map(day => day.toMillis())
+  const grouped = days.map((): Assignment[] => [])
+  for (const row of rows ?? []) {
+    const start = DateTime.fromISO(row.starts_at).toMillis()
+    const end = DateTime.fromISO(row.ends_at).toMillis()
+    grouped.forEach((items, index) => {
+      if (start < boundaries[index + 1] && end > boundaries[index]) items.push(row)
+    })
+  }
   const employees = new Map(catalog?.employees.map((entry) => [entry.id, entry.name]))
   const types = new Map(catalog?.types.map((entry) => [entry.id, entry.name]))
   const scopeOptions = admin ? catalog?.departments : catalog?.employees
@@ -99,7 +124,7 @@ export function Schedule({ user, title, onExpired }: { user: User; title: string
         </div>
         <div className="filters">
           {(admin || supervisor) && <label><span id="schedule-scope">{admin ? 'Departemen' : 'Karyawan'}</span>
-            <select aria-labelledby="schedule-scope" value={scope} onChange={(event) => setScope(event.target.value)}>
+            <select aria-labelledby="schedule-scope" disabled={!catalog} value={scope} onChange={(event) => setScope(event.target.value)}>
               <option value="">Semua</option>
               {scopeOptions?.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
             </select>
@@ -113,11 +138,10 @@ export function Schedule({ user, title, onExpired }: { user: User; title: string
           <button onClick={() => setRefresh((value) => value + 1)}>Muat ulang</button>
         </div>
       </div>
-      {error ? <p role="alert" className="error schedule-state">{error}</p> : !rows
+      {catalogError || error ? <p role="alert" className="error schedule-state">{catalogError || error}</p> : !rows || !catalog
         ? <p role="status" className="schedule-state muted">Memuat jadwal…</p>
-        : days.map((day) => {
-          const items = rows.filter((row) => DateTime.fromISO(row.starts_at) < day.plus({ days: 1 })
-            && DateTime.fromISO(row.ends_at) > day)
+        : days.map((day, index) => {
+          const items = grouped[index]
           return <section className="day" key={day.toISODate()}>
             <h2 className={day.hasSame(today, 'day') ? 'today' : ''}>
               {day.toFormat('cccc')} <span>{day.toFormat('d LLL')}</span>

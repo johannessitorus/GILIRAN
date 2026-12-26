@@ -3,19 +3,7 @@ import type { FormEvent } from 'react'
 import { ApiError, errorMessage, list, write } from './api'
 import type { Option, User } from './api'
 import { useFeedback } from './feedback'
-
-export const accountHeadings = {
-  daftar: 'Daftarkan usaha',
-  'lupa-sandi': 'Lupa kata sandi',
-  'verify-owner': 'Aktifkan akun Owner',
-  'accept-invite': 'Terima undangan',
-  'reset-password': 'Buat kata sandi baru',
-}
-export type AccountPage = keyof typeof accountHeadings
-
-export function isAccountPage(value: string): value is AccountPage {
-  return Object.hasOwn(accountHeadings, value)
-}
+import { accountHeadings, type AccountPage } from './accountRoutes'
 
 function formFields(form: HTMLFormElement) {
   const fields: Record<string, FormDataEntryValue> = {}
